@@ -76,8 +76,10 @@ Run commands with `uv run --locked --all-extras ...`; a plain `uv run` re-syncs 
 ```bash
 python -m pip install -e ".[dev]"  # dev tools and every extra
 python -m pip install .            # the core only: no third-party packages
-python -m pip install "aire[gemini]"   # or openai, anthropic, otel, all
+python -m pip install "aire[gemini] @ git+https://github.com/vaibhav3000/aire.git"
 ```
+
+This project is not published on PyPI. The `aire` package on PyPI is a different, unrelated project, so `pip install aire` installs the wrong thing: install from this repository as shown. The extras (one per provider SDK, `otel`, and `all` for every one) are listed under `[project.optional-dependencies]` in `pyproject.toml`; the core needs none of them.
 
 The core install runs the gate, the engine, the async runner and the local OpenAI-compatible adapter with no third-party package; CI checks that. No API key is needed for anything except a live LLM run: the committed demo results were produced offline. `.env.example` lists the optional keys (`.env` is gitignored and dockerignored).
 
