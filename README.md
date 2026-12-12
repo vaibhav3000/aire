@@ -81,6 +81,8 @@ python -m pip install "aire[gemini] @ git+https://github.com/vaibhav3000/aire.gi
 
 This project is not published on PyPI. The `aire` package on PyPI is a different, unrelated project, so `pip install aire` installs the wrong thing: install from this repository as shown. The extras (one per provider SDK, `otel`, and `all` for every one) are listed under `[project.optional-dependencies]` in `pyproject.toml`; the core needs none of them.
 
+To evaluate your own RAG or agent system on your own JSONL eval set, read [docs/USING_AIRE.md](docs/USING_AIRE.md): `aire init` scaffolds a starter project, `aire run` runs your system and evaluates it, and `aire gate` compares two runs. Answers must cite their sources as `[doc:<id>]`, where `<id>` is the corpus file name without `.md`: `[doc:refunds]`, or `[doc:refunds, billing]` for several documents. Any other form, such as `[refunds]`, is not recognised, so groundedness and gold citation recall score zero; `aire run` and `aire gate` warn when no answer carries a recognisable citation.
+
 The core install runs the gate, the engine, the async runner and the local OpenAI-compatible adapter with no third-party package; CI checks that. No API key is needed for anything except a live LLM run: the committed demo results were produced offline. `.env.example` lists the optional keys (`.env` is gitignored and dockerignored).
 
 The Makefile wraps the common tasks and works from Git Bash on Windows and from a Linux shell:
@@ -97,6 +99,8 @@ make docker   # build the gate image and gate v2 against v1 inside it
 
 | Command | What it does |
 | --- | --- |
+| `aire init [DIR] [--force]` | Scaffold a starter project: `my_app.py` (a `SystemUnderTest`), `eval.jsonl` and `corpus/`. See [docs/USING_AIRE.md](docs/USING_AIRE.md). |
+| `aire run --sut module:Class --dataset eval.jsonl [--corpus DIR] [--name NAME]` | Run your system over your eval set, evaluate it and print the run directory for `aire gate`. |
 | `aire gate BASE CAND [--ignore M] [--report gate.json]` | Compare two evaluated runs; exit 0 when nothing gated regressed, 1 on a regression, 2 on unusable input. Also installed as `aire-gate`. |
 | `aire report BASE CAND --out report.html` | Render the HTML diff report: verdicts with evidence, confidence intervals and per-case attribution. |
 | `aire markdown gate.json --out comment.md --title T` | Render a gate result as the sanitised PR comment. |
