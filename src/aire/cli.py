@@ -148,24 +148,20 @@ def _init(args: argparse.Namespace) -> int:
 
 
 def _load_sut(spec: str) -> SystemUnderTest:
-    """Import MODULE:CLASS from the current directory and build the system under test."""
+    """Import MODULE:CLASS and build the system under test.
+
+    The caller puts the working folder on sys.path (see _run).
+    """
     module_name, sep, attr = spec.partition(":")
     if not sep or not module_name or not attr:
         raise UsageError(f"--sut must look like module:Class, got {spec!r}")
-    cwd = str(Path.cwd())
-    added = cwd not in sys.path
-    if added:
-        sys.path.insert(0, cwd)
     importlib.invalidate_caches()  # the module may have been written moments ago
     try:
         module = importlib.import_module(module_name)
     except Exception as exc:  # anything the user's module raises on import is bad input
         raise UsageError(
-            f"cannot import {module_name!r} from {cwd}: {type(exc).__name__}: {exc}"
+            f"cannot import {module_name!r} from {Path.cwd()}: {type(exc).__name__}: {exc}"
         ) from exc
-    finally:
-        if added:
-            sys.path.remove(cwd)
     target = getattr(module, attr, None)
     if target is None:
         raise UsageError(f"module {module_name!r} has no attribute {attr!r}")
@@ -210,9 +206,20 @@ def _run(args: argparse.Namespace) -> int:
         if named_dir.exists():
             raise UsageError(f"{named_dir} already exists: choose another --name or remove it")
     cases = load_eval_dataset(args.dataset)  # a malformed set is a ValueError: exit 2
-    sut = _load_sut(args.sut)
-    runner = ExperimentRunner(sut, RunnerConfig(timeout_s=args.timeout))
-    run_dir = runner.run(args.dataset, runs_root=args.out, run_name=args.name, corpus=corpus)
+    # The console script does not put the working folder on sys.path. Keep it
+    # there while the system is built and run: a factory, or invoke() itself,
+    # may import other modules from the user's project.
+    cwd = str(Path.cwd())
+    added = cwd not in sys.path
+    if added:
+        sys.path.insert(0, cwd)
+    try:
+        sut = _load_sut(args.sut)
+        runner = ExperimentRunner(sut, RunnerConfig(timeout_s=args.timeout))
+        run_dir = runner.run(args.dataset, runs_root=args.out, run_name=args.name, corpus=corpus)
+    finally:
+        if added:
+            sys.path.remove(cwd)
     if named_dir is not None:
         # The runner names the folder after the run id; --name gives it a stable path.
         run_dir = run_dir.rename(named_dir)

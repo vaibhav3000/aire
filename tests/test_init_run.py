@@ -17,7 +17,7 @@ def project(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A fresh `aire init` project as the working directory, with no cached my_app."""
     assert main(["init", str(tmp_path)]) == 0
     monkeypatch.chdir(tmp_path)
-    for name in ("my_app", "not_a_sut", "broken_app"):
+    for name in ("my_app", "not_a_sut", "broken_app", "factory_app"):
         monkeypatch.delitem(sys.modules, name, raising=False)
     return tmp_path
 
@@ -87,6 +87,20 @@ def test_run_without_a_name_prints_the_run_id_folder(
     assert run_dir.parent == Path("elsewhere")
     assert run_dir.name.startswith("run_")
     assert (project / run_dir / "eval_results.json").is_file()
+
+
+def test_run_accepts_a_factory_that_imports_from_the_working_folder(
+    project: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Like the console script: the working folder is not on sys.path by itself.
+    monkeypatch.setattr(sys, "path", [p for p in sys.path if p not in ("", ".")])
+    (project / "factory_app.py").write_text(
+        "def make():\n    from my_app import MyApp\n\n    return MyApp()\n", encoding="utf-8"
+    )
+    run = ["run", "--sut", "factory_app:make", "--dataset", "eval.jsonl", "--corpus", "corpus"]
+    assert main([*run, "--name", "factory"]) == 0
+    assert "3 of 3 cases succeeded" in capsys.readouterr().out
+    assert str(project) not in sys.path  # removed again after the run
 
 
 def test_run_warns_about_citations_it_cannot_read(
