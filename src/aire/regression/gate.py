@@ -34,6 +34,7 @@ from .compare import (
     DatasetChangedError,
     RegressionThresholds,
     StatsConfig,
+    citation_format_warnings,
     compare_runs,
     write_regression_report,
 )
@@ -177,6 +178,7 @@ def run_gate(argv: Sequence[str] | None = None) -> int:
             ignore=ignored,
             stats=StatsConfig(method=args.method, alpha=args.alpha),
         )
+        citation = citation_format_warnings(args.baseline, args.candidate)
     except DatasetChangedError as exc:
         print(f"aire-gate: cannot compare runs: {type(exc).__name__}: {exc}", file=sys.stderr)
         if args.report is not None:
@@ -186,6 +188,12 @@ def run_gate(argv: Sequence[str] | None = None) -> int:
         # Any of these means the inputs are unusable; exit 2, never 1.
         print(f"aire-gate: cannot compare runs: {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_USAGE
+
+    if citation:
+        # Never pass silently on answers the citation metrics cannot read.
+        comparison["citation_warnings"] = citation
+        comparison["warnings"] = [*comparison["warnings"], *(c["message"] for c in citation)]
+    citation_messages = {c["message"] for c in citation}
 
     if args.report is not None:
         write_regression_report(comparison, args.report)
@@ -213,7 +221,8 @@ def run_gate(argv: Sequence[str] | None = None) -> int:
     for row in rows:
         print(_format_row(row))
     for warning in comparison.get("warnings", []):
-        print(f"  warning: {warning}")
+        if warning not in citation_messages:
+            print(f"  warning: {warning}")
 
     for row in blocking:
         cases = row.get("attribution", [])
@@ -221,6 +230,9 @@ def run_gate(argv: Sequence[str] | None = None) -> int:
             worst = ", ".join(f"{c['case_id']} ({_num(c['delta'], '+.3g')})" for c in cases[:5])
             more = f" and {len(cases) - 5} more" if len(cases) > 5 else ""
             print(f"  {row['metric']}: {len(cases)} case(s) regressed, worst: {worst}{more}")
+
+    for finding in citation:
+        print(f"WARNING: {finding['message']}")
 
     if blocking:
         names = ", ".join(r["metric"] for r in blocking)

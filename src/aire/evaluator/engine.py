@@ -21,7 +21,7 @@ import json
 import math
 import re
 import statistics
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
@@ -41,6 +41,8 @@ DEFAULT_PRICES: dict[str, float] = {"default": 0.0}
 _RECALL_KEY_RE = re.compile(r"^retrieval_recall_at_(\d+)$")
 _LATENCY_KEYS = frozenset({"latency_ms"})
 _TOKEN_KEYS = frozenset({"total_tokens", "cost_usd"})
+# The only citation form the metrics recognise (metrics._CITATION_RE).
+CITATION_FORMAT = "[doc:<id>]"
 
 
 def invocation_failed(trace: Trace) -> bool:
@@ -374,6 +376,60 @@ class EvaluationEngine:
                 [float(not row.get("failure")) for row in per_case]
             )
         return aggregates
+
+
+def count_uncited_answers(per_case: Iterable[Mapping[str, Any]]) -> int:
+    """How many answers had to cite, when none of them carries a recognisable citation.
+
+    A row had to cite when the engine scored gold_citation_recall for it,
+    which it does exactly for cases with must_cite and without
+    expect_abstention. Failed invocations and abstentions are not answers and
+    are skipped. Returns 0 when there is no such answer or when at least one
+    of them cites in the form [doc:<id>] (metrics.citation_ids).
+
+    A system that cites in another form ("[refunds]", footnotes, urls) scores
+    zero on groundedness and gold citation recall in every version, so the
+    gate cannot see it stop citing; this count is what warns about that.
+    """
+    answers = [
+        row["answer"]
+        for row in per_case
+        if "gold_citation_recall" in row
+        and not row.get("errors")
+        and isinstance(row.get("answer"), str)
+        and row["answer"].strip()
+        and not M.abstained(row["answer"])
+    ]
+    if any(M.citation_ids(answer) for answer in answers):
+        return 0
+    return len(answers)
+
+
+def citation_warning(n_cases: int, run: str | None = None) -> str:
+    """The warning for `n_cases` answers that must cite but carry no recognisable citation."""
+    where = f"in the {run} run, " if run else ""
+    return (
+        f"citation format: {where}none of the {n_cases} answer(s) that must cite "
+        f"(must_cite true, expect_abstention false) contains a recognisable citation. "
+        f"aire only recognises {CITATION_FORMAT}, for example [doc:refunds] or "
+        "[doc:refunds, billing], where the id is a corpus document id. Any other form "
+        "scores zero on groundedness and gold_citation_recall, and when the baseline "
+        "cites that way too the gate cannot see a version that stops citing"
+    )
+
+
+def add_citation_warning(results: dict[str, Any]) -> str | None:
+    """Add the citation warning to evaluated results under "warnings", only when it applies.
+
+    Results without the warning are left exactly as evaluate_run produced
+    them. Returns the warning, or None.
+    """
+    n_cases = count_uncited_answers(results.get("per_case", []))
+    if not n_cases:
+        return None
+    warning = citation_warning(n_cases)
+    results["warnings"] = [*results.get("warnings", []), warning]
+    return warning
 
 
 def write_eval_results(run_dir: str | Path, results: dict[str, Any]) -> Path:

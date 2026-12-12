@@ -22,6 +22,12 @@ classifiers = [
 ]
 dependencies = []
 
+[project.urls]
+Homepage = "https://github.com/vaibhav3000/aire"
+Repository = "https://github.com/vaibhav3000/aire"
+Documentation = "https://github.com/vaibhav3000/aire/blob/main/docs/USING_AIRE.md"
+Issues = "https://github.com/vaibhav3000/aire/issues"
+
 [project.optional-dependencies]
 # The core has no runtime dependency. Each provider SDK and the OpenTelemetry
 # SDK bridge is an optional extra, imported only when its adapter is built.
