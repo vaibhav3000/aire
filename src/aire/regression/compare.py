@@ -35,6 +35,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Literal, TypeGuard
 
+from ..evaluator.engine import citation_warning, count_uncited_answers
 from ..evaluator.metrics import metric_info
 from ..evaluator.stats import holm_adjust, mcnemar_exact, paired_bootstrap
 from ..tracing.storage import atomic_write_text
@@ -417,6 +418,26 @@ def _attribute_regressions(
         key=lambda a: (a["delta"] is None, sign * a["delta"] if a["delta"] is not None else 0)
     )
     return attribution
+
+
+def citation_format_warnings(
+    baseline_dir: str | Path, candidate_dir: str | Path
+) -> list[dict[str, Any]]:
+    """One entry per run whose answers that must cite carry no recognisable citation.
+
+    Each entry is {"run": "baseline" | "candidate", "n_cases": N, "message": text}
+    (see evaluator.engine.count_uncited_answers). The gate adds these to its
+    report; compare_runs leaves them out, so the committed demo comparisons
+    keep their exact content.
+    """
+    findings: list[dict[str, Any]] = []
+    for run, run_dir in (("baseline", baseline_dir), ("candidate", candidate_dir)):
+        n_cases = count_uncited_answers(_load_eval_results(run_dir).get("per_case", []))
+        if n_cases:
+            findings.append(
+                {"run": run, "n_cases": n_cases, "message": citation_warning(n_cases, run)}
+            )
+    return findings
 
 
 def write_regression_report(report: dict[str, Any], out_path: str | Path) -> Path:

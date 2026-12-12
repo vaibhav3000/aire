@@ -139,6 +139,37 @@ def _render_not_comparable(report: dict[str, Any], title: str, details_url: str 
     return "\n".join(parts + _details_link(details_url))
 
 
+def _citation_warnings(report: dict[str, Any]) -> tuple[list[str], set[str]]:
+    """The gate's citation format warnings as fixed text, and the messages they replace.
+
+    The generic warning notes pass through _safe, which would turn the
+    citation format into "_doc:_id__". These lines come from a template owned
+    here; only the run label (one of two words) and an integer count are read
+    from the untrusted report.
+    """
+    raw = report.get("citation_warnings")
+    entries: list[Any] = raw if isinstance(raw, list) else []
+    lines: list[str] = []
+    messages: set[str] = set()
+    for entry in entries[:2]:
+        if not isinstance(entry, dict) or entry.get("run") not in ("baseline", "candidate"):
+            continue
+        n_cases = entry.get("n_cases")
+        if isinstance(n_cases, bool) or not isinstance(n_cases, int):
+            continue
+        lines += [
+            f"> **Warning: no recognisable citation in the {entry['run']} run.** "
+            f"None of its {_num(n_cases, 'd')} answers that must cite contains a citation "
+            "in the form `[doc:<id>]` (for example `[doc:refunds]`), the only form aire "
+            "recognises. Groundedness and gold citation recall score zero there, and when "
+            "the baseline cites that way too the gate cannot see a version that stops citing.",
+            "",
+        ]
+        if isinstance(entry.get("message"), str):
+            messages.add(entry["message"])
+    return lines, messages
+
+
 def render_gate_markdown(report: Any, *, title: str, details_url: str | None = None) -> str:
     if isinstance(report, dict) and report.get("status") == "not_comparable":
         return _render_not_comparable(report, title, details_url)
@@ -181,11 +212,14 @@ def render_gate_markdown(report: Any, *, title: str, details_url: str | None = N
         ),
         "",
     ]
+    citation_lines, citation_messages = _citation_warnings(report)
+    parts += citation_lines
     if moved:
         parts += [_table(moved), ""]
     details = ["<details><summary>All metrics</summary>", "", _table(rows), "", "</details>", ""]
     raw_warnings = report.get("warnings")
     warnings: list[Any] = raw_warnings if isinstance(raw_warnings, list) else []
+    warnings = [w for w in warnings if not (isinstance(w, str) and w in citation_messages)]
     notes = [f"- {_safe(w, 300)}" for w in warnings[:10]]
     if notes:
         notes = ["Warnings:", *notes, ""]

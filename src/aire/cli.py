@@ -23,7 +23,7 @@ from pathlib import Path
 
 from .ci.github import GitHubAPI, GitHubError, HeadMismatch, upsert_sticky_comment
 from .ci.pr_check import decide
-from .evaluator.engine import EvaluationEngine, write_eval_results
+from .evaluator.engine import EvaluationEngine, add_citation_warning, write_eval_results
 from .regression.compare import compare_runs
 from .regression.gate import run_gate
 from .report.html import render_comparison_report
@@ -191,8 +191,11 @@ def _otel_ingest(args: argparse.Namespace) -> int:
     for trace in traces:
         store.append_trace(trace)
     results = EvaluationEngine(corpus=corpus).evaluate_run(traces, cases)
+    warning = add_citation_warning(results)
     write_eval_results(store.run_dir, results)
     print(f"imported {len(traces)} traces into {store.run_dir} and evaluated them")
+    if warning:
+        print(f"aire otel-ingest: warning: {warning}", file=sys.stderr)
     return EXIT_OK
 
 
