@@ -2,6 +2,8 @@
 
 [![CI](https://github.com/vaibhav3000/aire/actions/workflows/ci.yml/badge.svg)](https://github.com/vaibhav3000/aire/actions/workflows/ci.yml)
 
+[![Watch the 3 min video walkthrough](https://img.shields.io/badge/%E2%96%B6%20Watch-3--min%20video%20walkthrough-d9480f?style=for-the-badge)](https://drive.google.com/file/d/1HtkbD38JdoEA98i6AAVmx1M8eH1U4nm0/view)
+
 AIRE is a trace-based evaluation framework for LLM, RAG and agent systems. It records what a system actually did (retrieved documents, tool calls, token usage, latencies), scores those records with deterministic metrics and calibrated judges, classifies failures into a fixed taxonomy, and gates a change against its baseline with paired statistical tests. The core has no runtime dependencies; provider SDKs and OpenTelemetry are optional extras.
 
 <img src="reports/figures/hero_sketch.png" width="100%" alt="aire in one picture. Left group, Run once per system version: Eval set, Async runner, System under test, then the ModelClient stages quota circuit, response cache, single flight, AIMD limiter and jitter retry, then Providers. Right group, Evaluate stored traces, never re-run: Run store and OpenTelemetry, Evaluator, Statistical gate with v3 blocked and v2 passed, then HTML report and PR check.">
